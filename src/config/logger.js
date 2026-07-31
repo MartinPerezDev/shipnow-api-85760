@@ -26,6 +26,9 @@ const logger = winston.createLogger({
         // En este caso almacenamos en un archivo la información que configuramos
         new winston.transports.File({
             filename: "ejemplo2.log"
+        }),
+        new winston.transports.Console({
+            format: winston.format.simple()
         })
     ]
    
