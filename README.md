@@ -1,249 +1,165 @@
 # ShipNow API
 
-API REST para gestionar usuarios, tiendas y pedidos de una plataforma simple de logistica de envios.
+API REST para gestionar usuarios, tiendas y pedidos de una plataforma simple de logística de envíos.
 
-Esta version documenta las actualizaciones aplicadas en la clase 3: normalizacion de respuestas y manejo centralizado de errores.
+Esta versión corresponde a la **Clase 8** del curso, enfocada en **performance, escalabilidad y Docker**.
 
-## Objetivo de la clase 3
+## Temas de la Clase 8
 
-Antes de esta actualizacion, cada controller armaba sus respuestas manualmente. Eso generaba repeticion y hacia que muchos errores esperados terminaran respondiendo como `500 Internal Server Error`.
+La clase 8 aborda los siguientes conceptos fundamentales para llevar una API a producción:
 
-El objetivo fue ordenar ese flujo para que:
+- **Performance**: Optimización de la aplicación para responder más rápido y manejar mayor carga.
+- **Escalabilidad**: Capacidad del sistema para crecer en términos de usuarios, datos y tráfico.
+- **Docker**: Contenerización de la aplicación para facilitar el despliegue y asegurar consistencia entre ambientes.
 
-- Las respuestas exitosas tengan siempre la misma estructura.
-- Los errores se creen de forma consistente.
-- Los controllers deleguen los errores con `next(error)`.
-- Express tenga un middleware global para responder errores.
-- Las rutas inexistentes tambien usen el mismo formato de error.
+## Estructura del Proyecto
 
-## Archivos incorporados
+El proyecto sigue una arquitectura en capas con separación de responsabilidades:
 
-```txt
-src/utils/apiResponse.js
-src/utils/errorDictionary.js
-src/middlewares/errorHandler.js
-src/middlewares/notFoundHandler.js
+```
+src/
+├── app.js              # Configuración principal de Express
+├── server.js           # Punto de entrada del servidor
+├── config/             # Configuraciones (DB, logger, variables de entorno)
+├── controllers/        # Controladores de las rutas
+├── models/            # Modelos de Mongoose
+├── repositories/      # Capa de acceso a datos
+├── services/          # Lógica de negocio
+├── routes/            # Definición de rutas
+├── middlewares/       # Middlewares personalizados
+├── utils/             # Utilidades y helpers
+├── constants/         # Constantes de la aplicación
+└── mocks/             # Datos de prueba para desarrollo
 ```
 
-## Respuestas normalizadas
+## Tecnologías Utilizadas
 
-Se creo `src/utils/apiResponse.js` para centralizar la forma de responder.
+- **Node.js** + **Express**: Framework backend
+- **MongoDB** + **Mongoose**: Base de datos NoSQL y ODM
+- **Winston**: Sistema de logging estructurado
+- **Swagger-jsdoc** + **Swagger-ui-express**: Documentación de API
+- **Docker**: Contenerización de la aplicación
+- **bcryptjs**: Encriptación de contraseñas
+- **cors**: Habilitación de CORS
+- **dotenv**: Manejo de variables de entorno
 
-### Respuesta exitosa
+## Configuración de Variables de Entorno
 
-```json
-{
-  "status": "success",
-  "message": "Usuario creado correctamente",
-  "payload": {}
-}
+El proyecto utiliza un archivo `.env` para la configuración. Copiar `.env.example` y renombrarlo a `.env`:
+
+```bash
+cp .env.example .env
 ```
 
-Los controllers usan:
+Variables de entorno requeridas:
+- `PORT`: Puerto donde corre el servidor (default: 8080)
+- `MONGODB_URI`: URI de conexión a MongoDB
+- `NODE_ENV`: Entorno de ejecución (development/production)
 
-```js
-successResponse(res, {
-  statusCode: 201,
-  message: "Usuario agregado correctamente",
-  payload: user
-});
+## Docker
+
+### Dockerfile
+
+El proyecto incluye un `Dockerfile` para contenerizar la aplicación:
+
+```dockerfile
+FROM node:22-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+EXPOSE 8080
+CMD ["npm", "start"]
 ```
 
-### Respuesta de error
+Características del Dockerfile:
+- Usa la imagen ligera `node:22-alpine`
+- Instala dependencias antes de copiar el código (mejora el caché de capas)
+- Expone el puerto 8080
+- Ejecuta `npm start` por defecto
 
-```json
-{
-  "status": "error",
-  "error": "USER_NOT_FOUND",
-  "message": "Usuario no encontrado"
-}
+### .dockerignore
+
+El archivo `.dockerignore` excluye archivos innecesarios de la imagen Docker:
+
+```
+node_modules
+.env
+logs
 ```
 
-Los errores se responden desde el middleware global, no desde cada controller.
+Esto reduce el tamaño de la imagen y evita problemas con dependencias locales.
 
-## Diccionario de errores
+### Creación de la Imagen Docker
 
-Se creo `src/utils/errorDictionary.js` para centralizar los errores conocidos de la API.
+Para construir la imagen Docker:
 
-Ejemplos:
-
-```js
-USER_NOT_FOUND: {
-  statusCode: 404,
-  message: "Usuario no encontrado"
-}
+```bash
+docker build -t shipnow-api:latest .
 ```
 
-```js
-ORDER_ITEMS_REQUIRED: {
-  statusCode: 400,
-  message: "El pedido debe incluir al menos un item"
-}
+### Ejecución de la Imagen Docker
+
+Para ejecutar el contenedor:
+
+```bash
+docker run -p 8080:8080 --env-file .env shipnow-api:latest
 ```
 
-Esto permite que los services lancen errores usando codigos claros:
+O usando docker-compose (si se implementa):
 
-```js
-throw createError("USER_NOT_FOUND");
+```bash
+docker-compose up
 ```
 
-## Creacion de errores
+## Performance
 
-Tambien se agrego `createError` dentro de `src/utils/apiResponse.js`.
+El proyecto implementa varias prácticas de performance:
 
-Su responsabilidad es:
+- **Logging estructurado con Winston**: Permite monitoreo eficiente y análisis de logs
+- **Separación de capas**: Facilita la optimización independiente de cada componente
+- **Uso de índices en MongoDB**: Los modelos incluyen índices para consultas frecuentes
+- **Middleware de errores centralizado**: Evita procesamiento innecesario en errores
 
-- Buscar el error en el diccionario.
-- Crear un `Error`.
-- Agregarle `statusCode`.
-- Agregarle un `code`.
+## Escalabilidad
 
-Ejemplo de uso:
+La arquitectura del proyecto está diseñada para escalar:
 
-```js
-if (!user) {
-  throw createError("USER_NOT_FOUND");
-}
+- **Arquitectura en capas**: Permite escalar componentes independientes
+- **Contenerización con Docker**: Facilita el despliegue horizontal en orquestadores como Kubernetes
+- **Configuración por variables de entorno**: Permite ajustar recursos y conexiones según el entorno
+- **Logging estructurado**: Esencial para monitorear y diagnosticar sistemas escalables
+
+## Endpoints Principales
+
+- `GET /` - Estado de la API
+- `GET /health` - Health check
+- `GET /api/docs` - Documentación Swagger
+- `GET /api/users` - Listar usuarios
+- `POST /api/users` - Crear usuario
+- `GET /api/stores` - Listar tiendas
+- `POST /api/stores` - Crear tienda
+- `GET /api/orders` - Listar pedidos
+- `POST /api/orders` - Crear pedido
+
+## Instalación Local
+
+Sin Docker:
+
+```bash
+npm install
+npm run dev  # Desarrollo con nodemon
+npm start    # Producción
 ```
 
-De esta forma evitamos repetir:
+## Resumen de la Clase 8
 
-```js
-const error = new Error("Usuario no encontrado");
-error.statusCode = 404;
-throw error;
-```
+En esta clase se transformó la API para prepararla para producción:
 
-## Controllers actualizados
+- Se agregó **Dockerfile** para contenerización
+- Se configuró **.dockerignore** para optimizar la imagen
+- Se documentó el proceso de **creación y ejecución de imágenes Docker**
+- Se revisaron prácticas de **performance** y **escalabilidad**
+- La aplicación está lista para ser desplegada en contenedores y escalar horizontalmente
 
-Los controllers ahora usan `successResponse` para respuestas correctas y `next(error)` para delegar errores.
-
-Ejemplo:
-
-```js
-export const getUserById = async (req, res, next) => {
-  try {
-    const user = await usersService.getUserById(req.params.uid);
-
-    return successResponse(res, {
-      message: "Obtener usuario por id",
-      payload: user
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-```
-
-Con este cambio, el controller deja de decidir como se responde un error. Solo lo envia al middleware correspondiente.
-
-## Middleware global de errores
-
-Se creo `src/middlewares/errorHandler.js`.
-
-Este middleware recibe cualquier error que llegue por `next(error)` y responde con el formato definido por `errorResponse`.
-
-Tambien contempla IDs invalidos de MongoDB:
-
-```js
-if (error.name === "CastError") {
-  handledError = createError("VALIDATION_ERROR", "ID invalido");
-}
-```
-
-Esto evita que un ObjectId mal formado devuelva una respuesta interna de Mongoose.
-
-## Middleware de rutas inexistentes
-
-Se creo `src/middlewares/notFoundHandler.js`.
-
-Su funcion es transformar cualquier ruta no encontrada en un error controlado:
-
-```js
-next(createError("ROUTE_NOT_FOUND"));
-```
-
-Respuesta esperada:
-
-```json
-{
-  "status": "error",
-  "error": "ROUTE_NOT_FOUND",
-  "message": "Ruta no encontrada"
-}
-```
-
-## Registro en app.js
-
-Los middlewares de error se registran al final de `src/app.js`.
-
-```js
-app.use("/api/users", usersRouter);
-app.use("/api/stores", storesRouter);
-app.use("/api/orders", ordersRouter);
-
-if (!envConfig.isProd) {
-  app.use("/api/mocks", mocksRouter);
-}
-
-app.use(notFoundHandler);
-app.use(errorHandler);
-```
-
-El orden es importante:
-
-1. Primero se registran las rutas reales.
-2. Luego se captura cualquier ruta inexistente.
-3. Al final se responde cualquier error centralizado.
-
-## Validacion agregada en Orders
-
-En `orders.service.js` se agrego una validacion antes de calcular el total del pedido.
-
-Antes, si `items` no era un array, el `reduce` podia romper con un error interno.
-
-Ahora se valida:
-
-```js
-if (!Array.isArray(items) || items.length === 0) {
-  throw createError("ORDER_ITEMS_REQUIRED");
-}
-```
-
-Esto transforma un error tecnico en una respuesta clara para el cliente:
-
-```json
-{
-  "status": "error",
-  "error": "ORDER_ITEMS_REQUIRED",
-  "message": "El pedido debe incluir al menos un item"
-}
-```
-
-## Variables de entorno
-
-Se agrego `isProd` dentro de `envConfig` para evitar consultar `process.env.NODE_ENV` directamente desde `app.js`.
-
-```js
-isProd: process.env.NODE_ENV === "production"
-```
-
-Esto mantiene la configuracion centralizada en `src/config/env.js`.
-
-## Resumen
-
-En esta clase se mejoro la estructura general de la API sin agregar librerias externas.
-
-Se implemento:
-
-- Helper para respuestas exitosas.
-- Helper para respuestas de error.
-- Diccionario centralizado de errores.
-- Funcion `createError`.
-- Middleware global de errores.
-- Middleware para rutas inexistentes.
-- Refactor de controllers para usar `next(error)`.
-- Validacion de `items` en pedidos.
-- Uso de `envConfig.isProd` en `app.js`.
-
-La API queda mas consistente, mas facil de mantener y preparada para seguir creciendo con nuevas validaciones.
+La API ahora es más robusta, portable y preparada para ambientes de producción con Docker.
