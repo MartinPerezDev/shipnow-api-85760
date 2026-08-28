@@ -1,5 +1,42 @@
 import mongoose from "mongoose";
 
+const documentSchema = new mongoose.Schema(
+  {
+    originalName: {
+      type: String,
+      required: true
+    },
+
+    fileName: {
+      type: String,
+      required: true
+    },
+
+    path: {
+      type: String,
+      required: true
+    },
+
+    mimeType: {
+      type: String,
+      required: true
+    },
+
+    size: {
+      type: String,
+      required: true
+    },
+
+    type: {
+      type: String,
+      required: true
+    }
+  },
+  {
+    timestamps: true
+  }
+);
+
 const userSchema = new mongoose.Schema(
   {
     firstName: {
@@ -26,7 +63,7 @@ const userSchema = new mongoose.Schema(
       default: "customer"
     },
     documents: {
-      type: Array,
+      type: [documentSchema],
       default: []
     }
   },

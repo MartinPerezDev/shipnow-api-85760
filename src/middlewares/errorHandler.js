@@ -17,6 +17,10 @@ export function errorHandler(error, req, res, next) {
     handledError = createError("VALIDATION_ERROR", "ID invalido");
   }
 
+  if(error.code === "LIMIT_FILE_SIZE"){
+    handledError = createError("FILE_TOO_LARGE");
+  }
+
   return errorResponse(res, {
     statusCode: handledError.statusCode || 500,
     error: handledError.code || "INTERNAL_SERVER_ERROR",
